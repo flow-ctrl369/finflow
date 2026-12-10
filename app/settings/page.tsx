@@ -28,7 +28,7 @@ import {
   RotateCcw, 
   Moon, 
   Sun, 
-  Database,
+  HardDrive,
   CreditCard,
   Target,
   AlertTriangle
@@ -138,7 +138,7 @@ export default function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Database className="h-5 w-5" />
+              <HardDrive className="h-5 w-5" />
               Data Summary
             </CardTitle>
             <CardDescription>

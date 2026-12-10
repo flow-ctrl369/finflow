@@ -29,6 +29,9 @@ import {
   calculateGoalProgress,
   calculateTimeToComplete,
   calculateDailyRate,
+  calculateGoalStatus,
+  getGoalStatusColor,
+  formatGoalStatus,
 } from '@/lib/types'
 
 interface GoalCardProps {
@@ -57,15 +60,16 @@ export function GoalCard({ goal, payments, onEdit, onDelete }: GoalCardProps) {
   const percentage = Math.min((current / goal.targetAmount) * 100, 100)
   const timeToComplete = calculateTimeToComplete(goal, payments)
   const isComplete = percentage >= 100
+  const status = calculateGoalStatus(goal, payments)
 
-  const contributingPayments = payments.filter(
-    p => goal.contributingPaymentIds.includes(p.id) && p.type === 'income'
-  )
-  
-  const totalDailyRate = contributingPayments.reduce(
-    (sum, p) => sum + calculateDailyRate(p),
-    0
-  )
+  const totalDailyRate = (goal.contributions || []).reduce((sum, contrib) => {
+    const payment = payments.find(p => p.id === contrib.paymentId)
+    return payment ? sum + calculateDailyRate(payment) : sum
+  }, 0)
+
+  const contributingPayments = (goal.contributions || []).map(contrib => 
+    payments.find(p => p.id === contrib.paymentId)
+  ).filter((p): p is Payment => p !== undefined)
 
   return (
     <>
@@ -74,13 +78,18 @@ export function GoalCard({ goal, payments, onEdit, onDelete }: GoalCardProps) {
         
         <CardHeader className="relative pb-2">
           <div className="flex items-start justify-between">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
               {isComplete ? (
                 <CheckCircle2 className="h-5 w-5 text-income" />
               ) : (
                 <Target className="h-5 w-5 text-muted-foreground" />
               )}
-              <CardTitle className="text-xl">{goal.name}</CardTitle>
+              <div>
+                <CardTitle className="text-xl">{goal.name}</CardTitle>
+                <span className={`inline-block text-xs font-semibold px-2 py-1 rounded mt-1 ${getGoalStatusColor(status)}`}>
+                  {formatGoalStatus(status)}
+                </span>
+              </div>
             </div>
             
             <DropdownMenu>
@@ -105,8 +114,9 @@ export function GoalCard({ goal, payments, onEdit, onDelete }: GoalCardProps) {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <CardDescription>
-            Created {formatDate(goal.createdAt)}
+          <CardDescription className="space-y-1">
+            <div>Created {formatDate(goal.createdAt)}</div>
+            <div>Started {formatDate(goal.startDate)}</div>
           </CardDescription>
         </CardHeader>
 

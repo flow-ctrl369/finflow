@@ -1,28 +1,80 @@
 export type PaymentType = 'income' | 'expense'
 export type Interval = 'daily' | 'weekly' | 'monthly' | 'yearly'
+export type Category = 
+  // Income categories
+  | 'salary'
+  | 'freelance'
+  | 'investment'
+  | 'bonus'
+  | 'other-income'
+  // Expense categories
+  | 'rent'
+  | 'utilities'
+  | 'groceries'
+  | 'transportation'
+  | 'entertainment'
+  | 'healthcare'
+  | 'insurance'
+  | 'dining'
+  | 'shopping'
+  | 'subscriptions'
+  | 'education'
+  | 'other-expense'
+
+export const INCOME_CATEGORIES: Category[] = ['salary', 'freelance', 'investment', 'bonus', 'other-income']
+export const EXPENSE_CATEGORIES: Category[] = [
+  'rent',
+  'utilities',
+  'groceries',
+  'transportation',
+  'entertainment',
+  'healthcare',
+  'insurance',
+  'dining',
+  'shopping',
+  'subscriptions',
+  'education',
+  'other-expense',
+]
 
 export interface Payment {
   id: string
   title: string
   amount: number
   type: PaymentType
+  category: Category
   interval: Interval
   startDate: string // ISO date string
   description?: string
   createdAt: string
 }
 
+export interface GoalContribution {
+  paymentId: string
+  amount: number
+}
+
 export interface Goal {
   id: string
   name: string
   targetAmount: number
-  contributingPaymentIds: string[]
+  contributions: GoalContribution[]
+  startDate: string
   createdAt: string
+}
+
+export interface Budget {
+  id: string
+  category: Category
+  limit: number // Monthly limit
+  createdAt: string
+  updatedAt: string
 }
 
 export interface FinanceData {
   payments: Payment[]
   goals: Goal[]
+  budgets: Budget[]
 }
 
 // Interval in milliseconds
@@ -65,10 +117,16 @@ export function calculateNextOccurrence(payment: Payment): Date {
 }
 
 export function calculateGoalProgress(goal: Goal, payments: Payment[]): number {
-  const contributingPayments = payments.filter(
-    p => goal.contributingPaymentIds.includes(p.id) && p.type === 'income'
-  )
-  return contributingPayments.reduce((sum, p) => sum + calculateAccumulatedAmount(p), 0)
+  if (!goal.contributions || goal.contributions.length === 0) {
+    return 0
+  }
+  
+  return goal.contributions.reduce((sum, contrib) => {
+    const payment = payments.find(p => p.id === contrib.paymentId)
+    if (!payment) return sum
+    const accumulated = calculateAccumulatedAmount(payment)
+    return sum + Math.min(accumulated, contrib.amount)
+  }, 0)
 }
 
 export function calculateTimeToComplete(
@@ -82,14 +140,14 @@ export function calculateTimeToComplete(
     return { days: 0, date: new Date() }
   }
 
-  const contributingPayments = payments.filter(
-    p => goal.contributingPaymentIds.includes(p.id) && p.type === 'income'
-  )
+  if (!goal.contributions || goal.contributions.length === 0) {
+    return null
+  }
 
-  const totalDailyRate = contributingPayments.reduce(
-    (sum, p) => sum + calculateDailyRate(p),
-    0
-  )
+  const totalDailyRate = goal.contributions.reduce((sum, contrib) => {
+    const payment = payments.find(p => p.id === contrib.paymentId)
+    return payment ? sum + calculateDailyRate(payment) : sum
+  }, 0)
 
   if (totalDailyRate <= 0) return null
 
@@ -121,6 +179,48 @@ export function formatDate(date: string | Date): string {
   })
 }
 
+export function calculateDaysInProgress(startDate: string): number {
+  const start = new Date(startDate).getTime()
+  const now = Date.now()
+  const elapsed = now - start
+  if (elapsed < 0) return 0
+  return Math.floor(elapsed / (24 * 60 * 60 * 1000))
+}
+
+export type GoalStatus = 'new' | 'active' | 'completed'
+
+export function calculateGoalStatus(goal: Goal, payments: Payment[]): GoalStatus {
+  const daysInProgress = calculateDaysInProgress(goal.startDate)
+  const progress = calculateGoalProgress(goal, payments)
+  const isComplete = progress >= goal.targetAmount
+
+  if (isComplete) return 'completed'
+  if (daysInProgress < 7) return 'new'
+  return 'active'
+}
+
+export function getGoalStatusColor(status: GoalStatus): string {
+  switch (status) {
+    case 'new':
+      return 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-200'
+    case 'completed':
+      return 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-200'
+    case 'active':
+      return 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-200'
+    default:
+      return 'bg-gray-100 text-gray-700 dark:bg-gray-900 dark:text-gray-200'
+  }
+}
+
+export function formatGoalStatus(status: GoalStatus): string {
+  const labels: Record<GoalStatus, string> = {
+    new: 'New',
+    active: 'Active',
+    completed: 'Completed',
+  }
+  return labels[status]
+}
+
 export function formatTimeRemaining(days: number): string {
   if (days === 0) return 'Complete!'
   if (days < 7) return `${days} day${days === 1 ? '' : 's'}`
@@ -134,4 +234,54 @@ export function formatTimeRemaining(days: number): string {
   }
   const years = Math.ceil(days / 365)
   return `${years} year${years === 1 ? '' : 's'}`
+}
+
+export function formatCategory(category: Category): string {
+  const labels: Record<Category, string> = {
+    // Income
+    salary: 'Salary',
+    freelance: 'Freelance',
+    investment: 'Investment',
+    bonus: 'Bonus',
+    'other-income': 'Other Income',
+    // Expense
+    rent: 'Rent',
+    utilities: 'Utilities',
+    groceries: 'Groceries',
+    transportation: 'Transportation',
+    entertainment: 'Entertainment',
+    healthcare: 'Healthcare',
+    insurance: 'Insurance',
+    dining: 'Dining',
+    shopping: 'Shopping',
+    subscriptions: 'Subscriptions',
+    education: 'Education',
+    'other-expense': 'Other Expense',
+  }
+  return labels[category]
+}
+
+export function calculateCategorySpending(category: Category, payments: Payment[]): number {
+  const dailyRate = payments
+    .filter(p => p.type === 'expense' && p.category === category)
+    .reduce((sum, p) => sum + calculateDailyRate(p), 0)
+  return dailyRate * 30 // Monthly
+}
+
+export function calculateBudgetUsage(budget: Budget, payments: Payment[]): {
+  spent: number
+  limit: number
+  percentage: number
+  isOverBudget: boolean
+} {
+  const spent = calculateCategorySpending(budget.category, payments)
+  const percentage = (spent / budget.limit) * 100
+  const isOverBudget = spent > budget.limit
+
+  return {
+    spent,
+    limit: budget.limit,
+    percentage: Math.min(percentage, 100),
+    isOverBudget,
+  }
 }

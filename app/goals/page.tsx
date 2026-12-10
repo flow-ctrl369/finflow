@@ -6,9 +6,11 @@ import { GoalCard } from '@/components/goals/goal-card'
 import { GoalForm } from '@/components/goals/goal-form'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
 import { Plus, Target } from 'lucide-react'
-import type { Goal } from '@/lib/types'
+import type { Goal, GoalStatus } from '@/lib/types'
+import { calculateGoalStatus } from '@/lib/types'
 
 function GoalsSkeleton() {
   return (
@@ -25,6 +27,7 @@ export default function GoalsPage() {
   const { toast } = useToast()
   const [showForm, setShowForm] = useState(false)
   const [editingGoal, setEditingGoal] = useState<Goal | undefined>()
+  const [filterStatus, setFilterStatus] = useState<'all' | GoalStatus>('all')
 
   const handleSubmit = (data: Omit<Goal, 'id' | 'createdAt'>) => {
     if (editingGoal) {
@@ -63,6 +66,16 @@ export default function GoalsPage() {
   }
 
   const incomePayments = payments.filter(p => p.type === 'income')
+  
+  // Count goals by status
+  const goalsByStatus: Record<GoalStatus | 'all', Goal[]> = {
+    all: goals,
+    new: goals.filter(g => calculateGoalStatus(g, payments) === 'new'),
+    active: goals.filter(g => calculateGoalStatus(g, payments) === 'active'),
+    completed: goals.filter(g => calculateGoalStatus(g, payments) === 'completed'),
+  }
+  
+  const filteredGoals = filterStatus === 'all' ? goalsByStatus.all : goalsByStatus[filterStatus]
 
   return (
     <div className="container mx-auto px-4 py-6">
@@ -99,17 +112,35 @@ export default function GoalsPage() {
           </Button>
         </div>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2">
-          {goals.map((goal) => (
-            <GoalCard
-              key={goal.id}
-              goal={goal}
-              payments={payments}
-              onEdit={() => handleEdit(goal)}
-              onDelete={() => handleDelete(goal)}
-            />
-          ))}
-        </div>
+        <Tabs value={filterStatus} onValueChange={(v) => setFilterStatus(v as 'all' | GoalStatus)} className="space-y-6">
+          <TabsList>
+            <TabsTrigger value="all">All ({goalsByStatus.all.length})</TabsTrigger>
+            <TabsTrigger value="new">New ({goalsByStatus.new.length})</TabsTrigger>
+            <TabsTrigger value="active">Active ({goalsByStatus.active.length})</TabsTrigger>
+            <TabsTrigger value="completed">Completed ({goalsByStatus.completed.length})</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value={filterStatus} className="space-y-4">
+            {filteredGoals.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-8 text-center">
+                <Target className="mb-4 h-10 w-10 text-muted-foreground/50" />
+                <p className="text-sm text-muted-foreground">No {filterStatus === 'all' ? '' : filterStatus} goals</p>
+              </div>
+            ) : (
+              <div className="grid gap-6 md:grid-cols-2">
+                {filteredGoals.map((goal) => (
+                  <GoalCard
+                    key={goal.id}
+                    goal={goal}
+                    payments={payments}
+                    onEdit={() => handleEdit(goal)}
+                    onDelete={() => handleDelete(goal)}
+                  />
+                ))}
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
       )}
 
       <GoalForm

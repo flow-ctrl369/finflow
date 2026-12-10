@@ -4,6 +4,8 @@ import { useFinanceData } from '@/lib/store'
 import { SummaryCards } from '@/components/dashboard/summary-cards'
 import { GoalProgress } from '@/components/dashboard/goal-progress'
 import { IncomeExpenseChart } from '@/components/dashboard/income-expense-chart'
+import { SpendingByCategory } from '@/components/dashboard/spending-by-category'
+import { BudgetAlerts } from '@/components/dashboard/budget-alerts'
 import { Skeleton } from '@/components/ui/skeleton'
 
 function DashboardSkeleton() {
@@ -14,16 +16,17 @@ function DashboardSkeleton() {
           <Skeleton key={i} className="h-32 w-full" />
         ))}
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Skeleton className="h-[400px] w-full" />
-        <Skeleton className="h-[400px] w-full" />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Skeleton className="h-96 w-full" />
+        <Skeleton className="h-96 w-full" />
+        <Skeleton className="h-96 w-full" />
       </div>
     </div>
   )
 }
 
 export default function DashboardPage() {
-  const { payments, goals, isLoaded } = useFinanceData()
+  const { payments, goals, budgets, isLoaded } = useFinanceData()
 
   return (
     <div className="container mx-auto px-4 py-6">
@@ -40,10 +43,13 @@ export default function DashboardPage() {
         <div className="space-y-6">
           <SummaryCards payments={payments} />
           
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-6 lg:grid-cols-3">
             <GoalProgress goals={goals} payments={payments} />
             <IncomeExpenseChart payments={payments} />
+            <SpendingByCategory payments={payments} />
           </div>
+
+          <BudgetAlerts budgets={budgets} payments={payments} />
         </div>
       )}
     </div>

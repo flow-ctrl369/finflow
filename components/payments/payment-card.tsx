@@ -26,6 +26,7 @@ import {
   formatCurrency,
   formatInterval,
   formatDate,
+  formatCategory,
   calculateAccumulatedAmount,
   calculateNextOccurrence,
   calculateIntervalsElapsed,
@@ -64,7 +65,10 @@ export function PaymentCard({ payment, onEdit, onDelete }: PaymentCardProps) {
                   )}
                   {isIncome ? 'Income' : 'Expense'}
                 </Badge>
-                <span className="text-xs">{formatInterval(payment.interval)}</span>
+                <Badge variant="outline" className="font-normal">
+                  {formatCategory(payment.category)}
+                </Badge>
+                <span className="text-xs text-muted-foreground">{formatInterval(payment.interval)}</span>
               </CardDescription>
             </div>
             

@@ -12,6 +12,10 @@ import {
   formatTimeRemaining,
   calculateGoalProgress,
   calculateTimeToComplete,
+  calculateDaysInProgress,
+  calculateGoalStatus,
+  getGoalStatusColor,
+  formatGoalStatus,
 } from '@/lib/types'
 
 interface GoalProgressProps {
@@ -65,12 +69,21 @@ export function GoalProgress({ goals, payments }: GoalProgressProps) {
           const current = calculateGoalProgress(goal, payments)
           const percentage = Math.min((current / goal.targetAmount) * 100, 100)
           const timeToComplete = calculateTimeToComplete(goal, payments)
+          const status = calculateGoalStatus(goal, payments)
 
           return (
             <div key={goal.id} className="space-y-3">
               <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="font-medium">{goal.name}</h4>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <h4 className="font-medium">{goal.name}</h4>
+                    <span className={`text-xs font-semibold px-2 py-1 rounded ${getGoalStatusColor(status)}`}>
+                      {formatGoalStatus(status)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mb-1">
+                    Started {formatDate(goal.startDate)}
+                  </p>
                   <p className="text-sm text-muted-foreground">
                     {formatCurrency(current)} of {formatCurrency(goal.targetAmount)}
                   </p>
@@ -93,24 +106,34 @@ export function GoalProgress({ goals, payments }: GoalProgressProps) {
               </div>
 
               {timeToComplete && (
-                <p className="text-sm text-muted-foreground">
-                  {timeToComplete.days === 0 ? (
-                    <span className="text-income font-medium">Goal reached!</span>
-                  ) : (
-                    <>
-                      <span className="font-medium">{formatTimeRemaining(timeToComplete.days)}</span>
-                      {' until complete ('}
-                      {formatDate(timeToComplete.date)}
-                      {')'}
-                    </>
-                  )}
-                </p>
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">
+                    {calculateDaysInProgress(goal.startDate)} days in progress
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {timeToComplete.days === 0 ? (
+                      <span className="text-income font-medium">Goal reached!</span>
+                    ) : (
+                      <>
+                        <span className="font-medium">{formatTimeRemaining(timeToComplete.days)}</span>
+                        {' until complete ('}
+                        {formatDate(timeToComplete.date)}
+                        {')'}
+                      </>
+                    )}
+                  </p>
+                </div>
               )}
               
               {!timeToComplete && (
-                <p className="text-sm text-muted-foreground">
-                  No contributing payments selected
-                </p>
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">
+                    {calculateDaysInProgress(goal.startDate)} days in progress
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    No contributing payments selected
+                  </p>
+                </div>
               )}
             </div>
           )

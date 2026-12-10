@@ -22,19 +22,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import type { Payment, PaymentType, Interval } from '@/lib/types'
+import type { Payment, PaymentType, Interval, Category } from '@/lib/types'
+import { formatCategory, INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '@/lib/types'
 
 interface PaymentFormProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   payment?: Payment
+  defaultType?: PaymentType
   onSubmit: (data: Omit<Payment, 'id' | 'createdAt'>) => void
 }
 
-export function PaymentForm({ open, onOpenChange, payment, onSubmit }: PaymentFormProps) {
+export function PaymentForm({ open, onOpenChange, payment, defaultType, onSubmit }: PaymentFormProps) {
   const [title, setTitle] = useState(payment?.title ?? '')
   const [amount, setAmount] = useState(payment?.amount?.toString() ?? '')
-  const [type, setType] = useState<PaymentType>(payment?.type ?? 'income')
+  const [type, setType] = useState<PaymentType>(payment?.type ?? defaultType ?? 'income')
+  const [category, setCategory] = useState<Category>(
+    payment?.category ??
+      (defaultType === 'expense'
+        ? EXPENSE_CATEGORIES[0]
+        : INCOME_CATEGORIES[0])
+  )
   const [interval, setInterval] = useState<Interval>(payment?.interval ?? 'monthly')
   const [startDate, setStartDate] = useState(
     payment?.startDate 
@@ -42,6 +50,31 @@ export function PaymentForm({ open, onOpenChange, payment, onSubmit }: PaymentFo
       : new Date().toISOString().split('T')[0]
   )
   const [description, setDescription] = useState(payment?.description ?? '')
+
+  React.useEffect(() => {
+    if (payment) {
+      setTitle(payment.title)
+      setAmount(payment.amount.toString())
+      setType(payment.type)
+      setCategory(payment.category)
+      setInterval(payment.interval)
+      setStartDate(new Date(payment.startDate).toISOString().split('T')[0])
+      setDescription(payment.description ?? '')
+      return
+    }
+
+    if (defaultType) {
+      setType(defaultType)
+      setCategory(defaultType === 'expense' ? EXPENSE_CATEGORIES[0] : INCOME_CATEGORIES[0])
+    }
+  }, [payment, defaultType])
+
+  const handleTypeChange = (newType: PaymentType) => {
+    setType(newType)
+    // Auto-select first category of new type
+    const categories = newType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
+    setCategory(categories[0])
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -52,6 +85,7 @@ export function PaymentForm({ open, onOpenChange, payment, onSubmit }: PaymentFo
       title: title.trim(),
       amount: Number.parseFloat(amount),
       type,
+      category,
       interval,
       startDate: new Date(startDate).toISOString(),
       description: description.trim() || undefined,
@@ -62,6 +96,7 @@ export function PaymentForm({ open, onOpenChange, payment, onSubmit }: PaymentFo
       setTitle('')
       setAmount('')
       setType('income')
+      setCategory('salary')
       setInterval('monthly')
       setStartDate(new Date().toISOString().split('T')[0])
       setDescription('')
@@ -112,7 +147,7 @@ export function PaymentForm({ open, onOpenChange, payment, onSubmit }: PaymentFo
 
               <div className="grid gap-2">
                 <Label htmlFor="type">Type</Label>
-                <Select value={type} onValueChange={(v) => setType(v as PaymentType)}>
+                <Select value={type} onValueChange={(v) => handleTypeChange(v as PaymentType)}>
                   <SelectTrigger id="type">
                     <SelectValue />
                   </SelectTrigger>
@@ -132,6 +167,22 @@ export function PaymentForm({ open, onOpenChange, payment, onSubmit }: PaymentFo
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="category">Category</Label>
+              <Select value={category} onValueChange={(v) => setCategory(v as Category)}>
+                <SelectTrigger id="category">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((cat) => (
+                    <SelectItem key={cat} value={cat}>
+                      {formatCategory(cat)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="grid grid-cols-2 gap-4">

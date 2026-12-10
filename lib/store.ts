@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import type { FinanceData, Payment, Goal } from './types'
+import type { FinanceData, Payment, Goal, Budget } from './types'
 
 const STORAGE_KEY = 'finance-tracker-data'
 
@@ -12,6 +12,7 @@ const SAMPLE_DATA: FinanceData = {
       title: 'Monthly Salary',
       amount: 5000,
       type: 'income',
+      category: 'salary',
       interval: 'monthly',
       startDate: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString(),
       description: 'Regular monthly salary deposit',
@@ -22,6 +23,7 @@ const SAMPLE_DATA: FinanceData = {
       title: 'Freelance Work',
       amount: 500,
       type: 'income',
+      category: 'freelance',
       interval: 'weekly',
       startDate: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
       description: 'Weekly freelance gig payments',
@@ -32,6 +34,7 @@ const SAMPLE_DATA: FinanceData = {
       title: 'Rent',
       amount: 1500,
       type: 'expense',
+      category: 'rent',
       interval: 'monthly',
       startDate: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString(),
       description: 'Monthly apartment rent',
@@ -42,6 +45,7 @@ const SAMPLE_DATA: FinanceData = {
       title: 'Groceries',
       amount: 150,
       type: 'expense',
+      category: 'groceries',
       interval: 'weekly',
       startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
       description: 'Weekly grocery shopping',
@@ -52,6 +56,7 @@ const SAMPLE_DATA: FinanceData = {
       title: 'Streaming Services',
       amount: 45,
       type: 'expense',
+      category: 'subscriptions',
       interval: 'monthly',
       startDate: new Date(Date.now() - 120 * 24 * 60 * 60 * 1000).toISOString(),
       description: 'Netflix, Spotify, etc.',
@@ -63,22 +68,110 @@ const SAMPLE_DATA: FinanceData = {
       id: '1',
       name: 'Emergency Fund',
       targetAmount: 15000,
-      contributingPaymentIds: ['1', '2'],
+      contributions: [
+        { paymentId: '1', amount: 3000 },
+        { paymentId: '2', amount: 1500 },
+      ],
+      startDate: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
       createdAt: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
     },
     {
       id: '2',
       name: 'New Laptop',
       targetAmount: 2500,
-      contributingPaymentIds: ['2'],
+      contributions: [
+        { paymentId: '2', amount: 500 },
+      ],
+      startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
       createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+  ],
+  budgets: [
+    {
+      id: 'b1',
+      category: 'rent',
+      limit: 1500,
+      createdAt: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
+      updatedAt: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'b2',
+      category: 'groceries',
+      limit: 700,
+      createdAt: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
+      updatedAt: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'b3',
+      category: 'subscriptions',
+      limit: 150,
+      createdAt: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
+      updatedAt: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
     },
   ],
 }
 
+function migrateGoalData(data: FinanceData): FinanceData {
+  // Migrate old contributingPaymentIds structure to new contributions structure
+  const migratedGoals = data.goals.map((goal: any) => {
+    // If goal already has contributions, it's already migrated
+    if (goal.contributions) {
+      return goal
+    }
+    
+    // If goal has old contributingPaymentIds, migrate it
+    if (goal.contributingPaymentIds) {
+      return {
+        ...goal,
+        contributions: goal.contributingPaymentIds.map((paymentId: string) => ({
+          paymentId,
+          amount: 0, // Will be set by user
+        })),
+      }
+    }
+    
+    return goal
+  })
+
+  // Migrate payments to add categories if missing
+  const migratedPayments = data.payments.map((payment: any) => {
+    // If payment already has category, it's already migrated
+    if (payment.category) {
+      return payment
+    }
+    
+    // Auto-assign category based on type and title for old payments
+    let category = payment.type === 'income' ? 'other-income' : 'other-expense'
+    const titleLower = payment.title.toLowerCase()
+    
+    if (titleLower.includes('salary')) category = 'salary'
+    else if (titleLower.includes('freelance')) category = 'freelance'
+    else if (titleLower.includes('investment')) category = 'investment'
+    else if (titleLower.includes('bonus')) category = 'bonus'
+    else if (titleLower.includes('rent')) category = 'rent'
+    else if (titleLower.includes('utilities') || titleLower.includes('electric') || titleLower.includes('water')) category = 'utilities'
+    else if (titleLower.includes('groceries') || titleLower.includes('food')) category = 'groceries'
+    else if (titleLower.includes('transport') || titleLower.includes('gas') || titleLower.includes('transit')) category = 'transportation'
+    else if (titleLower.includes('entertain') || titleLower.includes('movie') || titleLower.includes('game')) category = 'entertainment'
+    else if (titleLower.includes('health') || titleLower.includes('medical') || titleLower.includes('doctor')) category = 'healthcare'
+    else if (titleLower.includes('insurance')) category = 'insurance'
+    else if (titleLower.includes('restaurant') || titleLower.includes('dining') || titleLower.includes('lunch') || titleLower.includes('dinner')) category = 'dining'
+    else if (titleLower.includes('shopping') || titleLower.includes('amazon') || titleLower.includes('clothes')) category = 'shopping'
+    else if (titleLower.includes('streaming') || titleLower.includes('subscription') || titleLower.includes('netflix') || titleLower.includes('spotify')) category = 'subscriptions'
+    else if (titleLower.includes('education') || titleLower.includes('course') || titleLower.includes('school')) category = 'education'
+    
+    return { ...payment, category }
+  })
+
+  // Ensure budgets array exists
+  const budgets = data.budgets || []
+  
+  return { payments: migratedPayments, goals: migratedGoals, budgets }
+}
+
 function loadData(): FinanceData {
   if (typeof window === 'undefined') {
-    return { payments: [], goals: [] }
+    return { payments: [], goals: [], budgets: [] }
   }
   
   const stored = localStorage.getItem(STORAGE_KEY)
@@ -89,9 +182,13 @@ function loadData(): FinanceData {
   }
   
   try {
-    return JSON.parse(stored)
+    const parsed = JSON.parse(stored)
+    const migrated = migrateGoalData(parsed)
+    // Save migrated data back to localStorage
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated))
+    return migrated
   } catch {
-    return { payments: [], goals: [] }
+    return { payments: [], goals: [], budgets: [] }
   }
 }
 
@@ -101,7 +198,7 @@ function saveData(data: FinanceData): void {
 }
 
 export function useFinanceData() {
-  const [data, setData] = useState<FinanceData>({ payments: [], goals: [] })
+  const [data, setData] = useState<FinanceData>({ payments: [], goals: [], budgets: [] })
   const [isLoaded, setIsLoaded] = useState(false)
 
   useEffect(() => {
@@ -138,9 +235,9 @@ export function useFinanceData() {
     // Also remove from goals
     const newGoals = data.goals.map(g => ({
       ...g,
-      contributingPaymentIds: g.contributingPaymentIds.filter(pid => pid !== id),
+      contributions: g.contributions.filter(c => c.paymentId !== id),
     }))
-    updateData({ payments: newPayments, goals: newGoals })
+    updateData({ payments: newPayments, goals: newGoals, budgets: data.budgets || [] })
   }, [data, updateData])
 
   // Goal operations
@@ -195,17 +292,46 @@ export function useFinanceData() {
     updateData(SAMPLE_DATA)
   }, [updateData])
 
+  // Budget operations
+  const addBudget = useCallback((budget: Omit<Budget, 'id' | 'createdAt' | 'updatedAt'>) => {
+    const newBudget: Budget = {
+      ...budget,
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    const newData = { ...data, budgets: [...data.budgets, newBudget] }
+    updateData(newData)
+    return newBudget
+  }, [data, updateData])
+
+  const updateBudget = useCallback((id: string, updates: Partial<Omit<Budget, 'id' | 'createdAt'>>) => {
+    const newBudgets = data.budgets.map(b =>
+      b.id === id ? { ...b, ...updates, updatedAt: new Date().toISOString() } : b
+    )
+    updateData({ ...data, budgets: newBudgets })
+  }, [data, updateData])
+
+  const deleteBudget = useCallback((id: string) => {
+    const newBudgets = data.budgets.filter(b => b.id !== id)
+    updateData({ ...data, budgets: newBudgets })
+  }, [data, updateData])
+
   return {
     data,
     isLoaded,
     payments: data.payments,
     goals: data.goals,
+    budgets: data.budgets,
     addPayment,
     updatePayment,
     deletePayment,
     addGoal,
     updateGoal,
     deleteGoal,
+    addBudget,
+    updateBudget,
+    deleteBudget,
     exportData,
     importData,
     resetToSampleData,
